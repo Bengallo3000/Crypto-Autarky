@@ -2,13 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Page } from "@shared/schema";
-import { FileText, HelpCircle, Mail } from "lucide-react";
+import { FileText, HelpCircle, Mail, type LucideIcon } from "lucide-react";
 
 interface StaticPageProps {
-  slug: "terms" | "faq" | "contact";
+  slug: string;
 }
 
-const pageConfig = {
+const pageConfig: Record<string, { title: string; icon: LucideIcon }> = {
   terms: { title: "Terms & Conditions", icon: FileText },
   faq: { title: "Frequently Asked Questions", icon: HelpCircle },
   contact: { title: "Contact Us", icon: Mail },
@@ -19,7 +19,7 @@ export default function StaticPage({ slug }: StaticPageProps) {
     queryKey: ["/api/pages", slug],
   });
 
-  const config = pageConfig[slug];
+  const config = pageConfig[slug] || { title: slug, icon: FileText };
   const Icon = config.icon;
 
   if (isLoading) {
@@ -53,9 +53,7 @@ export default function StaticPage({ slug }: StaticPageProps) {
         <CardContent>
           {error || !page?.content ? (
             <p className="text-muted-foreground" data-testid={`text-${slug}-empty`}>
-              {slug === "terms" && "Terms and conditions will be displayed here."}
-              {slug === "faq" && "Frequently asked questions will be displayed here."}
-              {slug === "contact" && "Contact information will be displayed here."}
+              This page has no content yet.
             </p>
           ) : (
             <div
