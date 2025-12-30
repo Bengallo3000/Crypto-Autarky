@@ -207,6 +207,11 @@ export async function registerRoutes(
         cryptoCurrency,
       });
 
+      // Build product list for Telegram
+      const productList = items.map((item: any) => 
+        `  • ${item.name} x${item.quantity} - ${item.price.toFixed(2)} €`
+      ).join("\n");
+
       // Send Telegram notification
       const message = `
 🛒 <b>New Order!</b>
@@ -214,7 +219,9 @@ export async function registerRoutes(
 📧 ${email}
 💶 ${total.toFixed(2)} €
 💰 ${cryptoCurrency}
-📦 ${items.length} item(s)
+
+📦 <b>Products:</b>
+${productList}
 
 📍 <b>Shipping Address:</b>
 ${shippingAddress.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
