@@ -763,18 +763,10 @@ function DesignTab({ token }: { token: string | null }) {
 
 function SettingsTab({ token }: { token: string | null }) {
   const { toast } = useToast();
-  const [telegramToken, setTelegramToken] = useState("");
-  const [telegramChatId, setTelegramChatId] = useState("");
 
   const { data: design } = useQuery<Design>({
     queryKey: ["/api/design"],
   });
-
-  // Load Telegram settings when design loads
-  useEffect(() => {
-    if (design?.telegramBotToken) setTelegramToken(design.telegramBotToken);
-    if (design?.telegramChatId) setTelegramChatId(design.telegramChatId);
-  }, [design]);
 
   const maintenanceMutation = useMutation({
     mutationFn: async (isMaintenance: boolean) => {
@@ -784,20 +776,6 @@ function SettingsTab({ token }: { token: string | null }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/design"] });
       toast({ title: "Maintenance mode updated" });
-    },
-  });
-
-  const telegramMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("PUT", "/api/design", {
-        telegramBotToken: telegramToken,
-        telegramChatId: telegramChatId,
-      });
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/design"] });
-      toast({ title: "Telegram settings saved" });
     },
   });
 
@@ -842,52 +820,28 @@ function SettingsTab({ token }: { token: string | null }) {
             <Send className="h-4 w-4" />
             <h3 className="font-medium">Telegram Notifications</h3>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Get notified via Telegram when new orders arrive. Create a bot with @BotFather and paste the token below.
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="telegram-token">Bot Token</Label>
-              <Input
-                id="telegram-token"
-                placeholder="123456789:ABCdefGHI..."
-                value={telegramToken}
-                onChange={(e) => setTelegramToken(e.target.value)}
-                data-testid="input-telegram-token"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="telegram-chat-id">Chat ID</Label>
-              <Input
-                id="telegram-chat-id"
-                placeholder="Your chat ID"
-                value={telegramChatId}
-                onChange={(e) => setTelegramChatId(e.target.value)}
-                data-testid="input-telegram-chat-id"
-              />
-            </div>
+          <div className="rounded-lg border p-4 text-sm">
+            <p className="mb-3">
+              To receive order notifications via Telegram, add these secrets in the Replit Secrets tab:
+            </p>
+            <ul className="mb-3 list-inside list-disc space-y-1 font-mono text-xs">
+              <li>TELEGRAM_BOT_TOKEN</li>
+              <li>TELEGRAM_ADMIN_CHAT_ID</li>
+            </ul>
+            <p className="text-muted-foreground">
+              Create a bot with @BotFather on Telegram to get your token.
+            </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              onClick={() => telegramMutation.mutate()}
-              disabled={telegramMutation.isPending}
-              data-testid="button-save-telegram"
-            >
-              {telegramMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              <Save className="mr-2 h-4 w-4" />
-              Save Telegram Settings
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => testTelegramMutation.mutate()}
-              disabled={testTelegramMutation.isPending || !telegramToken || !telegramChatId}
-              data-testid="button-test-telegram"
-            >
-              {testTelegramMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              <Send className="mr-2 h-4 w-4" />
-              Send Test Message
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            onClick={() => testTelegramMutation.mutate()}
+            disabled={testTelegramMutation.isPending}
+            data-testid="button-test-telegram"
+          >
+            {testTelegramMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Send className="mr-2 h-4 w-4" />
+            Send Test Message
+          </Button>
         </div>
 
         <Separator />

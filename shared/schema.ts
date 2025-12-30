@@ -77,8 +77,6 @@ export const designSchema = z.object({
   }).optional(),
   isMaintenance: z.boolean().default(false),
   shopName: z.string().default("Crypto Store"),
-  telegramBotToken: z.string().default(""),
-  telegramChatId: z.string().default(""),
 });
 export type Design = z.infer<typeof designSchema>;
 
