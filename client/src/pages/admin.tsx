@@ -989,23 +989,6 @@ function SettingsTab({ token }: { token: string | null }) {
     },
   });
 
-  const testTelegramMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/admin/test-telegram", undefined);
-      return res.json();
-    },
-    onSuccess: (data) => {
-      if (data.success) {
-        toast({ title: "Test message sent", description: "Check your Telegram!" });
-      } else {
-        toast({ title: "Test failed", description: data.message, variant: "destructive" });
-      }
-    },
-    onError: () => {
-      toast({ title: "Test failed", description: "Could not send test message", variant: "destructive" });
-    },
-  });
-
   const backupMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/admin/backup", undefined);
@@ -1025,37 +1008,6 @@ function SettingsTab({ token }: { token: string | null }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Send className="h-4 w-4" />
-            <h3 className="font-medium">Telegram Notifications</h3>
-          </div>
-          <div className="rounded-lg border p-4 text-sm">
-            <p className="mb-3">
-              To receive order notifications via Telegram, add these to your .env file:
-            </p>
-            <ul className="mb-3 list-inside list-disc space-y-1 font-mono text-xs">
-              <li>TELEGRAM_BOT_TOKEN</li>
-              <li>TELEGRAM_ADMIN_CHAT_ID</li>
-            </ul>
-            <p className="text-muted-foreground">
-              Create a bot with @BotFather on Telegram to get your token.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => testTelegramMutation.mutate()}
-            disabled={testTelegramMutation.isPending}
-            data-testid="button-test-telegram"
-          >
-            {testTelegramMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            <Send className="mr-2 h-4 w-4" />
-            Send Test Message
-          </Button>
-        </div>
-
-        <Separator />
-
         <div className="flex items-center justify-between rounded-lg border p-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
