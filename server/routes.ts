@@ -260,6 +260,11 @@ ${shippingAddress.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
   });
 
   // ========== PAGES ==========
+  app.get("/api/pages", async (req, res) => {
+    const pages = await storage.getPages();
+    res.json(pages);
+  });
+
   app.get("/api/pages/:slug", async (req, res) => {
     const page = await storage.getPage(req.params.slug);
     if (!page) {
@@ -272,6 +277,14 @@ ${shippingAddress.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
     const { title, content } = req.body;
     const page = await storage.upsertPage(req.params.slug, { title, content });
     res.json(page);
+  });
+
+  app.delete("/api/pages/:slug", async (req, res) => {
+    const deleted = await storage.deletePage(req.params.slug);
+    if (!deleted) {
+      return res.status(404).json({ message: "Page not found" });
+    }
+    res.status(204).send();
   });
 
   // ========== DESIGN ==========

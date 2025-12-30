@@ -677,34 +677,80 @@ function WalletsTab({ token }: { token: string | null }) {
 
 function PagesTab({ token }: { token: string | null }) {
   const { toast } = useToast();
-  const [selectedPage, setSelectedPage] = useState("terms");
+  const [selectedPage, setSelectedPage] = useState<string | null>(null);
   const [content, setContent] = useState("");
   const [title, setTitle] = useState("");
+  const [newSlug, setNewSlug] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
 
-  const { data: page, isLoading } = useQuery<Page>({
+  const { data: pages, isLoading: pagesLoading } = useQuery<Page[]>({
+    queryKey: ["/api/pages"],
+  });
+
+  const { data: page } = useQuery<Page>({
     queryKey: ["/api/pages", selectedPage],
+    enabled: !!selectedPage,
   });
 
   useEffect(() => {
     if (page) {
       setTitle(page.title);
       setContent(page.content);
-    } else {
-      setTitle("");
-      setContent("");
     }
   }, [page]);
 
+  useEffect(() => {
+    if (pages && pages.length > 0 && !selectedPage) {
+      setSelectedPage(pages[0].slug);
+    }
+  }, [pages, selectedPage]);
+
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("PUT", `/api/pages/${selectedPage}`, { title, content });
+      const slug = isCreating ? newSlug.toLowerCase().replace(/\s+/g, "-") : selectedPage;
+      const res = await apiRequest("PUT", `/api/pages/${slug}`, { title, content });
       return res.json();
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pages"] });
+      if (isCreating) {
+        const slug = newSlug.toLowerCase().replace(/\s+/g, "-");
+        setSelectedPage(slug);
+        setNewSlug("");
+        setIsCreating(false);
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/pages", selectedPage] });
       toast({ title: "Page saved" });
     },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (slug: string) => {
+      await apiRequest("DELETE", `/api/pages/${slug}`, undefined);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pages"] });
+      setSelectedPage(null);
+      setTitle("");
+      setContent("");
+      toast({ title: "Page deleted" });
+    },
+  });
+
+  const startCreating = () => {
+    setIsCreating(true);
+    setSelectedPage(null);
+    setTitle("");
+    setContent("");
+    setNewSlug("");
+  };
+
+  const cancelCreating = () => {
+    setIsCreating(false);
+    if (pages && pages.length > 0) {
+      setSelectedPage(pages[0].slug);
+    }
+  };
 
   return (
     <Card>
@@ -715,18 +761,48 @@ function PagesTab({ token }: { token: string | null }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex gap-2">
-          {["terms", "faq", "contact"].map((p) => (
-            <Button
-              key={p}
-              variant={selectedPage === p ? "default" : "outline"}
-              onClick={() => setSelectedPage(p)}
-              data-testid={`button-page-${p}`}
-            >
-              {p.charAt(0).toUpperCase() + p.slice(1)}
-            </Button>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          {pagesLoading ? (
+            <p>Loading pages...</p>
+          ) : (
+            pages?.map((p) => (
+              <Button
+                key={p.slug}
+                variant={selectedPage === p.slug && !isCreating ? "default" : "outline"}
+                onClick={() => {
+                  setIsCreating(false);
+                  setSelectedPage(p.slug);
+                }}
+                data-testid={`button-page-${p.slug}`}
+              >
+                {p.title || p.slug}
+              </Button>
+            ))
+          )}
+          <Button
+            variant={isCreating ? "default" : "outline"}
+            onClick={startCreating}
+            data-testid="button-add-page"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            New Page
+          </Button>
         </div>
+
+        {isCreating && (
+          <div className="space-y-2">
+            <Label>Page Slug (URL path)</Label>
+            <Input
+              value={newSlug}
+              onChange={(e) => setNewSlug(e.target.value)}
+              placeholder="e.g., about, shipping, returns"
+              data-testid="input-page-slug"
+            />
+            <p className="text-xs text-muted-foreground">
+              This will be the URL: /page/{newSlug.toLowerCase().replace(/\s+/g, "-") || "slug"}
+            </p>
+          </div>
+        )}
 
         <div className="space-y-2">
           <Label>Title</Label>
@@ -750,15 +826,34 @@ function PagesTab({ token }: { token: string | null }) {
           />
         </div>
 
-        <Button
-          onClick={() => saveMutation.mutate()}
-          disabled={saveMutation.isPending}
-          data-testid="button-save-page"
-        >
-          {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          <Save className="mr-2 h-4 w-4" />
-          Save Page
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => saveMutation.mutate()}
+            disabled={saveMutation.isPending || (isCreating && !newSlug)}
+            data-testid="button-save-page"
+          >
+            {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Save className="mr-2 h-4 w-4" />
+            {isCreating ? "Create Page" : "Save Page"}
+          </Button>
+          {isCreating && (
+            <Button variant="outline" onClick={cancelCreating}>
+              Cancel
+            </Button>
+          )}
+          {!isCreating && selectedPage && (
+            <Button
+              variant="destructive"
+              onClick={() => deleteMutation.mutate(selectedPage)}
+              disabled={deleteMutation.isPending}
+              data-testid="button-delete-page"
+            >
+              {deleteMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete Page
+            </Button>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

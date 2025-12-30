@@ -34,6 +34,7 @@ export interface IStorage {
   getPages(): Promise<Page[]>;
   getPage(slug: string): Promise<Page | undefined>;
   upsertPage(slug: string, data: Omit<InsertPage, "slug">): Promise<Page>;
+  deletePage(slug: string): Promise<boolean>;
 
   // Design
   getDesign(): Promise<Design>;
@@ -329,6 +330,10 @@ export class MemStorage implements IStorage {
     const page: Page = { id, slug, ...data };
     this.pages.set(slug, page);
     return page;
+  }
+
+  async deletePage(slug: string): Promise<boolean> {
+    return this.pages.delete(slug);
   }
 
   // Design
