@@ -90,6 +90,17 @@ export const pages = pgTable("pages", {
   content: text("content").notNull(),
 });
 
+// Settings table for storing design and Telegram credentials
+export const settings = pgTable("settings", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  key: text("key").notNull().unique(),
+  value: jsonb("value").$type<Design>().notNull(),
+});
+
+export const insertSettingSchema = createInsertSchema(settings).omit({ id: true });
+export type InsertSetting = z.infer<typeof insertSettingSchema>;
+export type Setting = typeof settings.$inferSelect;
+
 export const insertPageSchema = createInsertSchema(pages).omit({ id: true });
 export type InsertPage = z.infer<typeof insertPageSchema>;
 export type Page = typeof pages.$inferSelect;

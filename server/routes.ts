@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { storage, seedDatabase } from "./storage";
 import { insertProductSchema, insertOrderSchema, insertWalletSchema, adminLoginSchema, type CryptoRates, type TickerItem } from "@shared/schema";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -110,6 +110,9 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+
+  // Seed database with initial data if empty
+  await seedDatabase();
 
   // ========== PRODUCTS ==========
   app.get("/api/products", async (req, res) => {
