@@ -164,6 +164,10 @@ export default function Admin() {
             <Settings className="h-4 w-4" />
             Settings
           </TabsTrigger>
+          <TabsTrigger value="uploads" className="gap-2">
+            <Upload className="h-4 w-4" />
+            Uploads
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="products">
@@ -188,6 +192,10 @@ export default function Admin() {
 
         <TabsContent value="settings">
           <SettingsTab token={token} />
+        </TabsContent>
+
+        <TabsContent value="uploads">
+          <UploadsTab token={token} />
         </TabsContent>
       </Tabs>
     </div>
@@ -1084,6 +1092,145 @@ function SettingsTab({ token }: { token: string | null }) {
             </Button>
           </div>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+interface UploadFile {
+  filename: string;
+  url: string;
+  size: number;
+  createdAt: string;
+}
+
+function UploadsTab({ token }: { token: string | null }) {
+  const { toast } = useToast();
+  const [uploading, setUploading] = useState(false);
+
+  const { data: uploads, isLoading } = useQuery<UploadFile[]>({
+    queryKey: ["/api/uploads"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (filename: string) => {
+      await apiRequest("DELETE", `/api/uploads/${filename}`, undefined);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/uploads"] });
+      toast({ title: "Image deleted" });
+    },
+  });
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    const formData = new FormData();
+    formData.append("image", file);
+
+    try {
+      const res = await fetch("/api/uploads", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (res.ok) {
+        queryClient.invalidateQueries({ queryKey: ["/api/uploads"] });
+        toast({ title: "Image uploaded successfully" });
+      } else {
+        const data = await res.json();
+        toast({ title: "Upload failed", description: data.message, variant: "destructive" });
+      }
+    } catch (error) {
+      toast({ title: "Upload failed", variant: "destructive" });
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const copyUrl = (url: string) => {
+    navigator.clipboard.writeText(url);
+    toast({ title: "URL copied to clipboard" });
+  };
+
+  const formatSize = (bytes: number) => {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Upload className="h-5 w-5" />
+          Image Uploads
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="flex items-center gap-4">
+          <Input
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            onChange={handleUpload}
+            disabled={uploading}
+            className="max-w-xs"
+            data-testid="input-upload-file"
+          />
+          {uploading && <Loader2 className="h-5 w-5 animate-spin" />}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Uploaded images will be saved to /uploads folder. Use the URL in product images.
+        </p>
+
+        <Separator />
+
+        {isLoading ? (
+          <p>Loading uploads...</p>
+        ) : uploads?.length === 0 ? (
+          <p className="text-muted-foreground">No images uploaded yet.</p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            {uploads?.map((upload) => (
+              <div
+                key={upload.filename}
+                className="group relative overflow-hidden rounded-md border bg-muted/50"
+                data-testid={`card-upload-${upload.filename}`}
+              >
+                <img
+                  src={upload.url}
+                  alt={upload.filename}
+                  className="aspect-square w-full object-cover"
+                />
+                <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100">
+                  <p className="truncate text-xs text-white">{upload.filename}</p>
+                  <p className="text-xs text-white/70">{formatSize(upload.size)}</p>
+                  <div className="mt-2 flex gap-1">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => copyUrl(upload.url)}
+                      className="flex-1"
+                    >
+                      Copy URL
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="destructive"
+                      onClick={() => deleteMutation.mutate(upload.filename)}
+                      disabled={deleteMutation.isPending}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

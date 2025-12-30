@@ -4,6 +4,39 @@ import { storage } from "./storage";
 import { insertProductSchema, insertOrderSchema, insertWalletSchema, adminLoginSchema, type CryptoRates, type TickerItem } from "@shared/schema";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+
+const uploadDir = path.join(process.cwd(), "uploads");
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+const uploadStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    cb(null, uniqueSuffix + path.extname(file.originalname));
+  },
+});
+
+const upload = multer({
+  storage: uploadStorage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowed = /jpeg|jpg|png|gif|webp/;
+    const ext = allowed.test(path.extname(file.originalname).toLowerCase());
+    const mime = allowed.test(file.mimetype);
+    if (ext && mime) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only images allowed"));
+    }
+  },
+});
 
 const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || "crypto-autarky-secret-key";
 const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD_HASH || "$2b$10$JpSN6UBn6zICg3OyNKQUFO6/.lkhHmR1RoSGI3/TsOhQ8Zw4CFZRK"; // Default: "admin123"
@@ -380,6 +413,50 @@ ${shippingAddress.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
       }
     } catch (error: any) {
       res.json({ success: false, message: error.message });
+    }
+  });
+
+  // ========== UPLOADS ==========
+  app.use("/uploads", (await import("express")).default.static(uploadDir));
+
+  app.get("/api/uploads", async (req, res) => {
+    try {
+      const files = fs.readdirSync(uploadDir);
+      const uploads = files
+        .filter((f) => /\.(jpg|jpeg|png|gif|webp)$/i.test(f))
+        .map((filename) => {
+          const stats = fs.statSync(path.join(uploadDir, filename));
+          return {
+            filename,
+            url: `/uploads/${filename}`,
+            size: stats.size,
+            createdAt: stats.birthtime.toISOString(),
+          };
+        })
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      res.json(uploads);
+    } catch (error) {
+      res.json([]);
+    }
+  });
+
+  app.post("/api/uploads", upload.single("image"), (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ message: "No file uploaded" });
+    }
+    res.json({
+      filename: req.file.filename,
+      url: `/uploads/${req.file.filename}`,
+    });
+  });
+
+  app.delete("/api/uploads/:filename", (req, res) => {
+    const filepath = path.join(uploadDir, req.params.filename);
+    if (fs.existsSync(filepath)) {
+      fs.unlinkSync(filepath);
+      res.status(204).send();
+    } else {
+      res.status(404).json({ message: "File not found" });
     }
   });
 
