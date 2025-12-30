@@ -194,6 +194,62 @@ export default function Admin() {
   );
 }
 
+function TelegramConfigCard() {
+  const { toast } = useToast();
+  const [botToken, setBotToken] = useState("");
+  const [chatId, setChatId] = useState("");
+
+  const testMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/test-telegram", undefined);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        toast({ title: "Test message sent!", description: "Check your Telegram" });
+      } else {
+        toast({ title: "Test failed", description: data.message, variant: "destructive" });
+      }
+    },
+  });
+
+  return (
+    <Card className="mb-4">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <Send className="h-5 w-5" />
+          Telegram Bot Configuration
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Set these environment variables in your .env file to receive order notifications:
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-md border bg-muted/50 p-3">
+            <code className="text-sm font-medium">TELEGRAM_BOT_TOKEN</code>
+            <p className="mt-1 text-xs text-muted-foreground">Your bot token from @BotFather</p>
+          </div>
+          <div className="rounded-md border bg-muted/50 p-3">
+            <code className="text-sm font-medium">TELEGRAM_ADMIN_CHAT_ID</code>
+            <p className="mt-1 text-xs text-muted-foreground">Your Telegram chat ID</p>
+          </div>
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => testMutation.mutate()}
+          disabled={testMutation.isPending}
+          data-testid="button-test-telegram-top"
+        >
+          {testMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <Send className="mr-2 h-4 w-4" />
+          Send Test Message
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 function ProductsTab({ token }: { token: string | null }) {
   const { toast } = useToast();
   const [newProduct, setNewProduct] = useState({
@@ -824,7 +880,7 @@ function SettingsTab({ token }: { token: string | null }) {
           </div>
           <div className="rounded-lg border p-4 text-sm">
             <p className="mb-3">
-              To receive order notifications via Telegram, add these secrets in the Replit Secrets tab:
+              To receive order notifications via Telegram, add these to your .env file:
             </p>
             <ul className="mb-3 list-inside list-disc space-y-1 font-mono text-xs">
               <li>TELEGRAM_BOT_TOKEN</li>

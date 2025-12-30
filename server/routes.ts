@@ -328,7 +328,7 @@ ${shippingAddress.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
     const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
     
     if (!botToken || !chatId) {
-      return res.json({ success: false, message: "Telegram not configured. Add TELEGRAM_BOT_TOKEN and TELEGRAM_ADMIN_CHAT_ID to Secrets." });
+      return res.json({ success: false, message: "Telegram not configured. Add TELEGRAM_BOT_TOKEN and TELEGRAM_ADMIN_CHAT_ID to your .env file." });
     }
 
     try {
