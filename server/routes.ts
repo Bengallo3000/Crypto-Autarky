@@ -8,10 +8,13 @@ import jwt from "jsonwebtoken";
 const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || "crypto-autarky-secret-key";
 const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD_HASH || "$2b$10$JpSN6UBn6zICg3OyNKQUFO6/.lkhHmR1RoSGI3/TsOhQ8Zw4CFZRK"; // Default: "admin123"
 
-// Telegram notification (optional)
+// Telegram notification (optional) - checks both env vars and design settings
 async function sendTelegramMessage(text: string): Promise<void> {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+  const design = await storage.getDesign();
+  
+  // Prefer settings from admin panel, fallback to env vars
+  const botToken = design.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = design.telegramChatId || process.env.TELEGRAM_ADMIN_CHAT_ID;
   
   if (!botToken || !chatId) {
     console.log("[Telegram] Not configured, skipping notification");
@@ -28,6 +31,7 @@ async function sendTelegramMessage(text: string): Promise<void> {
         parse_mode: "HTML",
       }),
     });
+    console.log("[Telegram] Message sent successfully");
   } catch (error) {
     console.error("[Telegram] Error sending message:", error);
   }
@@ -320,6 +324,37 @@ ${shippingAddress.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
 
     const filename = `backup_${new Date().toISOString().split("T")[0]}.json`;
     res.json({ filename, data: backup });
+  });
+
+  app.post("/api/admin/test-telegram", async (req, res) => {
+    const design = await storage.getDesign();
+    const botToken = design.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN;
+    const chatId = design.telegramChatId || process.env.TELEGRAM_ADMIN_CHAT_ID;
+    
+    if (!botToken || !chatId) {
+      return res.json({ success: false, message: "Telegram not configured" });
+    }
+
+    try {
+      const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: "Test message from Crypto Store - Notifications are working!",
+          parse_mode: "HTML",
+        }),
+      });
+      
+      if (response.ok) {
+        res.json({ success: true });
+      } else {
+        const error = await response.json();
+        res.json({ success: false, message: error.description || "Failed to send" });
+      }
+    } catch (error: any) {
+      res.json({ success: false, message: error.message });
+    }
   });
 
   return httpServer;
