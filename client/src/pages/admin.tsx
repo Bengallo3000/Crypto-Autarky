@@ -136,6 +136,8 @@ export default function Admin() {
         </Button>
       </div>
 
+      <TelegramConfigCard />
+
       <Tabs defaultValue="products" className="space-y-4">
         <TabsList className="flex-wrap">
           <TabsTrigger value="products" className="gap-2">
