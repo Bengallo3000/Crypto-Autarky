@@ -1,16 +1,326 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { insertProductSchema, insertOrderSchema, insertWalletSchema, adminLoginSchema, type CryptoRates, type TickerItem } from "@shared/schema";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+
+const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || "crypto-autarky-secret-key";
+const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD_HASH || "$2b$10$JpSN6UBn6zICg3OyNKQUFO6/.lkhHmR1RoSGI3/TsOhQ8Zw4CFZRK"; // Default: "admin123"
+
+// Telegram notification (optional)
+async function sendTelegramMessage(text: string): Promise<void> {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+  
+  if (!botToken || !chatId) {
+    console.log("[Telegram] Not configured, skipping notification");
+    return;
+  }
+
+  try {
+    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: text,
+        parse_mode: "HTML",
+      }),
+    });
+  } catch (error) {
+    console.error("[Telegram] Error sending message:", error);
+  }
+}
+
+// Crypto rates (using CoinGecko or fallback)
+async function fetchCryptoRates(): Promise<CryptoRates> {
+  try {
+    const res = await fetch(
+      "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether&vs_currencies=eur"
+    );
+    const data = await res.json();
+    return {
+      btc: data.bitcoin?.eur || 45000,
+      eth: data.ethereum?.eur || 2500,
+      usdt: data.tether?.eur || 0.92,
+    };
+  } catch (error) {
+    console.error("[CryptoRates] Fetch failed, using fallback rates");
+    return {
+      btc: 45000,
+      eth: 2500,
+      usdt: 0.92,
+    };
+  }
+}
+
+// Auth middleware
+function authenticateAdmin(req: any, res: any, next: any) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  const token = authHeader.substring(7);
+  try {
+    jwt.verify(token, JWT_SECRET);
+    next();
+  } catch {
+    return res.status(401).json({ message: "Invalid token" });
+  }
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // ========== PRODUCTS ==========
+  app.get("/api/products", async (req, res) => {
+    const products = await storage.getProducts();
+    res.json(products);
+  });
+
+  app.get("/api/products/:id", async (req, res) => {
+    const product = await storage.getProduct(req.params.id);
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+    res.json(product);
+  });
+
+  app.post("/api/products", async (req, res) => {
+    try {
+      const data = insertProductSchema.parse(req.body);
+      const product = await storage.createProduct(data);
+      res.status(201).json(product);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.patch("/api/products/:id", async (req, res) => {
+    const product = await storage.updateProduct(req.params.id, req.body);
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+    res.json(product);
+  });
+
+  app.delete("/api/products/:id", async (req, res) => {
+    const deleted = await storage.deleteProduct(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+    res.status(204).send();
+  });
+
+  // ========== ORDERS ==========
+  app.get("/api/orders", async (req, res) => {
+    const orders = await storage.getOrders();
+    res.json(orders);
+  });
+
+  app.get("/api/orders/ticker", async (req, res) => {
+    const orders = await storage.getRecentOrders(5);
+    const ticker: TickerItem[] = orders.map((order) => {
+      const timeAgo = order.createdAt
+        ? Math.floor((Date.now() - new Date(order.createdAt).getTime()) / 1000)
+        : 0;
+      return {
+        message: `New order placed: ${order.total.toFixed(2)} €`,
+        timeAgo,
+      };
+    });
+    res.json(ticker);
+  });
+
+  app.get("/api/orders/:id", async (req, res) => {
+    const order = await storage.getOrder(req.params.id);
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+    res.json(order);
+  });
+
+  app.get("/api/orders/:id/status", async (req, res) => {
+    const order = await storage.getOrder(req.params.id);
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+    // Return only public info (no customer data)
+    res.json({
+      id: order.id,
+      status: order.status,
+      total: order.total,
+      cryptoCurrency: order.cryptoCurrency,
+      createdAt: order.createdAt,
+    });
+  });
+
+  app.post("/api/orders", async (req, res) => {
+    try {
+      const { email, shippingAddress, items, total, cryptoCurrency } = req.body;
+      
+      const order = await storage.createOrder({
+        email,
+        shippingAddress,
+        items,
+        total,
+        status: "pending",
+        cryptoCurrency,
+      });
+
+      // Send Telegram notification
+      const message = `
+🛒 <b>New Order!</b>
+🆔 <code>${order.id}</code>
+📧 ${email}
+💶 ${total.toFixed(2)} €
+💰 ${cryptoCurrency}
+📦 ${items.length} item(s)
+
+📍 <b>Shipping Address:</b>
+${shippingAddress.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
+
+🕒 ${new Date().toLocaleString("en-GB", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+})}
+      `.trim();
+
+      await sendTelegramMessage(message);
+
+      res.status(201).json({ orderId: order.id, total: order.total });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.patch("/api/orders/:id/tx", async (req, res) => {
+    const { txHash } = req.body;
+    const order = await storage.updateOrder(req.params.id, { txHash });
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    // Notify admin of transaction hash submission
+    await sendTelegramMessage(`
+📝 <b>TX Hash Submitted</b>
+🆔 Order: <code>${order.id}</code>
+🔗 Hash: <code>${txHash}</code>
+    `.trim());
+
+    res.json(order);
+  });
+
+  app.patch("/api/orders/:id/status", async (req, res) => {
+    const { status } = req.body;
+    const order = await storage.updateOrder(req.params.id, { status });
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+    res.json(order);
+  });
+
+  // ========== WALLETS ==========
+  app.get("/api/wallets", async (req, res) => {
+    const wallets = await storage.getWallets();
+    res.json(wallets);
+  });
+
+  app.post("/api/wallets", async (req, res) => {
+    try {
+      const data = insertWalletSchema.parse(req.body);
+      const wallet = await storage.createWallet(data);
+      res.status(201).json(wallet);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.delete("/api/wallets/:id", async (req, res) => {
+    const deleted = await storage.deleteWallet(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Wallet not found" });
+    }
+    res.status(204).send();
+  });
+
+  // ========== CRYPTO RATES ==========
+  app.get("/api/crypto/rates", async (req, res) => {
+    const rates = await fetchCryptoRates();
+    res.json(rates);
+  });
+
+  // ========== PAGES ==========
+  app.get("/api/pages/:slug", async (req, res) => {
+    const page = await storage.getPage(req.params.slug);
+    if (!page) {
+      return res.status(404).json({ message: "Page not found" });
+    }
+    res.json(page);
+  });
+
+  app.put("/api/pages/:slug", async (req, res) => {
+    const { title, content } = req.body;
+    const page = await storage.upsertPage(req.params.slug, { title, content });
+    res.json(page);
+  });
+
+  // ========== DESIGN ==========
+  app.get("/api/design", async (req, res) => {
+    const design = await storage.getDesign();
+    res.json(design);
+  });
+
+  app.put("/api/design", async (req, res) => {
+    const design = await storage.updateDesign(req.body);
+    res.json(design);
+  });
+
+  // ========== ADMIN AUTH ==========
+  app.post("/api/admin/login", async (req, res) => {
+    try {
+      const { password } = adminLoginSchema.parse(req.body);
+      
+      // Check against environment hash
+      const isValid = await bcrypt.compare(password, ADMIN_PASSWORD_HASH);
+      
+      if (!isValid) {
+        return res.status(401).json({ message: "Invalid password" });
+      }
+
+      const token = jwt.sign({ admin: true }, JWT_SECRET, { expiresIn: "24h" });
+      res.json({ token });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post("/api/admin/backup", async (req, res) => {
+    const products = await storage.getProducts();
+    const orders = await storage.getOrders();
+    const wallets = await storage.getWallets();
+    const pages = await storage.getPages();
+    const design = await storage.getDesign();
+
+    const backup = {
+      products,
+      orders,
+      wallets,
+      pages,
+      design,
+      timestamp: new Date().toISOString(),
+    };
+
+    const filename = `backup_${new Date().toISOString().split("T")[0]}.json`;
+    res.json({ filename, data: backup });
+  });
 
   return httpServer;
 }
