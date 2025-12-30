@@ -72,6 +72,8 @@ export class MemStorage implements IStorage {
       },
       isMaintenance: false,
       shopName: "Crypto Store",
+      telegramBotToken: "",
+      telegramChatId: "",
     };
 
     // Add sample products

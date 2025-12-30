@@ -223,6 +223,7 @@ function TelegramConfigCard() {
     },
     onSuccess: (data) => {
       if (data.success) {
+        queryClient.invalidateQueries({ queryKey: ["/api/design"] });
         toast({ title: "Telegram settings saved" });
       } else {
         toast({ title: "Save failed", description: data.message, variant: "destructive" });
