@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Package, Clock, CheckCircle, XCircle, Loader2, Truck } from "lucide-react";
+import { queryClient } from "@/lib/queryClient";
+import { Search, Package, Clock, CheckCircle, XCircle, Loader2, Truck, RefreshCw } from "lucide-react";
 import type { Order } from "@shared/schema";
 
 type OrderStatus = "pending" | "verified" | "processing" | "shipped" | "completed" | "cancelled";
@@ -96,17 +97,27 @@ export default function OrderStatus() {
                 </Card>
               ) : (
                 <Card className="p-4">
-                  <div className="mb-4 flex items-center justify-between">
+                  <div className="mb-4 flex items-center justify-between gap-2">
                     <div>
                       <p className="text-sm text-muted-foreground">Order ID</p>
                       <code className="text-sm font-medium" data-testid="text-found-order-id">
                         {order.id}
                       </code>
                     </div>
-                    <Badge variant={config.variant} data-testid="badge-order-status">
-                      <StatusIcon className="mr-1 h-3 w-3" />
-                      {config.label}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={config.variant} data-testid="badge-order-status">
+                        <StatusIcon className="mr-1 h-3 w-3" />
+                        {config.label}
+                      </Badge>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/orders/status", searchId] })}
+                        data-testid="button-refresh-status"
+                      >
+                        <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4 text-sm">
