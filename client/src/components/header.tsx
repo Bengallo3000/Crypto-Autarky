@@ -27,10 +27,11 @@ export function Header({ shopName = "Crypto Store", logoUrl, onCartClick }: Head
 
   const navLinks = [
     { href: "/", label: "Shop" },
+    { href: "/order-status", label: "Order Status" },
     { href: "/terms", label: "Terms" },
     { href: "/faq", label: "FAQ" },
     { href: "/contact", label: "Contact" },
-    { href: "/order-status", label: "Order Status" },
+    { href: "/admin", label: "Admin" },
   ];
 
   return (
