@@ -336,11 +336,26 @@ export function CheckoutModal({ open, onClose }: CheckoutModalProps) {
               Your order has been received. We will verify your transaction and process your order.
             </p>
             {orderId && (
-              <Card className="p-4">
-                <p className="text-sm text-muted-foreground">Order ID:</p>
-                <code className="text-lg font-mono" data-testid="text-order-id">
-                  {orderId}
-                </code>
+              <Card className="p-4 space-y-2">
+                <p className="text-sm font-medium">Save your Order ID:</p>
+                <div className="flex items-center justify-center gap-2">
+                  <code className="text-lg font-mono bg-muted px-2 py-1 rounded" data-testid="text-order-id">
+                    {orderId}
+                  </code>
+                  <Button 
+                    size="icon" 
+                    variant="outline"
+                    onClick={() => {
+                      navigator.clipboard.writeText(orderId);
+                    }}
+                    data-testid="button-copy-order-id"
+                  >
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Use this ID to check your order status
+                </p>
               </Card>
             )}
             <p className="text-sm text-muted-foreground">
