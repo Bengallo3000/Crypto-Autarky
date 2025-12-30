@@ -42,6 +42,7 @@ import {
   Upload,
   Wrench,
   Send,
+  RefreshCw,
 } from "lucide-react";
 import type { Product, Order, Wallet as WalletType, Page, Design } from "@shared/schema";
 
@@ -463,6 +464,7 @@ function OrdersTab({ token }: { token: string | null }) {
 
   const { data: orders, isLoading } = useQuery<Order[]>({
     queryKey: ["/api/orders"],
+    refetchInterval: 10000,
   });
 
   const updateStatusMutation = useMutation({
@@ -480,11 +482,19 @@ function OrdersTab({ token }: { token: string | null }) {
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle className="flex items-center gap-2">
           <ShoppingCart className="h-5 w-5" />
           Orders
         </CardTitle>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/orders"] })}
+          data-testid="button-refresh-orders"
+        >
+          <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+        </Button>
       </CardHeader>
       <CardContent>
         {isLoading ? (
