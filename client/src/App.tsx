@@ -65,14 +65,8 @@ function AppContent() {
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/order-status" component={OrderStatus} />
-          <Route path="/terms">
-            <StaticPage slug="terms" />
-          </Route>
-          <Route path="/faq">
-            <StaticPage slug="faq" />
-          </Route>
-          <Route path="/contact">
-            <StaticPage slug="contact" />
+          <Route path="/page/:slug">
+            {(params) => <StaticPage slug={params.slug} />}
           </Route>
           <Route path="/admin" component={Admin} />
           <Route component={NotFound} />

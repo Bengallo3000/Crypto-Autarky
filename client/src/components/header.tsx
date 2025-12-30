@@ -5,6 +5,8 @@ import { useTheme } from "@/lib/theme";
 import { useCart } from "@/lib/cart";
 import { Link, useLocation } from "wouter";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Page } from "@shared/schema";
 import {
   Sheet,
   SheetContent,
@@ -25,12 +27,23 @@ export function Header({ shopName = "Crypto Store", logoUrl, onCartClick }: Head
   const [location] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const navLinks = [
+  const { data: pages } = useQuery<Page[]>({
+    queryKey: ["/api/pages"],
+  });
+
+  const staticLinks = [
     { href: "/", label: "Shop" },
     { href: "/order-status", label: "Order Status" },
-    { href: "/terms", label: "Terms" },
-    { href: "/faq", label: "FAQ" },
-    { href: "/contact", label: "Contact" },
+  ];
+
+  const pageLinks = (pages || []).map((p) => ({
+    href: `/page/${p.slug}`,
+    label: p.title || p.slug,
+  }));
+
+  const navLinks = [
+    ...staticLinks,
+    ...pageLinks,
     { href: "/admin", label: "Admin" },
   ];
 
