@@ -199,6 +199,29 @@ function TelegramConfigCard() {
   const [botToken, setBotToken] = useState("");
   const [chatId, setChatId] = useState("");
 
+  const { data: design } = useQuery<Design>({
+    queryKey: ["/api/design"],
+  });
+
+  useEffect(() => {
+    if (design?.telegramBotToken) setBotToken(design.telegramBotToken);
+    if (design?.telegramChatId) setChatId(design.telegramChatId);
+  }, [design]);
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/save-telegram", { botToken, chatId });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        toast({ title: "Telegram settings saved" });
+      } else {
+        toast({ title: "Save failed", description: data.message, variant: "destructive" });
+      }
+    },
+  });
+
   const testMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/admin/test-telegram", undefined);
@@ -223,28 +246,53 @@ function TelegramConfigCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Set these environment variables in your .env file to receive order notifications:
+          Enter your Telegram bot credentials to receive order notifications:
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-md border bg-muted/50 p-3">
-            <code className="text-sm font-medium">TELEGRAM_BOT_TOKEN</code>
-            <p className="mt-1 text-xs text-muted-foreground">Your bot token from @BotFather</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="bot-token">Bot Token</Label>
+            <Input
+              id="bot-token"
+              value={botToken}
+              onChange={(e) => setBotToken(e.target.value)}
+              placeholder="123456789:ABCdefGHI..."
+              data-testid="input-telegram-token"
+            />
+            <p className="text-xs text-muted-foreground">Get from @BotFather on Telegram</p>
           </div>
-          <div className="rounded-md border bg-muted/50 p-3">
-            <code className="text-sm font-medium">TELEGRAM_ADMIN_CHAT_ID</code>
-            <p className="mt-1 text-xs text-muted-foreground">Your Telegram chat ID</p>
+          <div className="space-y-2">
+            <Label htmlFor="chat-id">Chat ID</Label>
+            <Input
+              id="chat-id"
+              value={chatId}
+              onChange={(e) => setChatId(e.target.value)}
+              placeholder="Your chat ID"
+              data-testid="input-telegram-chat-id"
+            />
+            <p className="text-xs text-muted-foreground">Your Telegram user/group ID</p>
           </div>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => testMutation.mutate()}
-          disabled={testMutation.isPending}
-          data-testid="button-test-telegram-top"
-        >
-          {testMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          <Send className="mr-2 h-4 w-4" />
-          Send Test Message
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => saveMutation.mutate()}
+            disabled={saveMutation.isPending || !botToken || !chatId}
+            data-testid="button-save-telegram"
+          >
+            {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Save className="mr-2 h-4 w-4" />
+            Save Settings
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => testMutation.mutate()}
+            disabled={testMutation.isPending}
+            data-testid="button-test-telegram-top"
+          >
+            {testMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Send className="mr-2 h-4 w-4" />
+            Send Test Message
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

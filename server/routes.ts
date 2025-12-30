@@ -8,10 +8,11 @@ import jwt from "jsonwebtoken";
 const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || "crypto-autarky-secret-key";
 const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD_HASH || "$2b$10$JpSN6UBn6zICg3OyNKQUFO6/.lkhHmR1RoSGI3/TsOhQ8Zw4CFZRK"; // Default: "admin123"
 
-// Telegram notification (optional) - uses environment variables
+// Telegram notification - uses stored settings
 async function sendTelegramMessage(text: string): Promise<void> {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+  const design = await storage.getDesign();
+  const botToken = design.telegramBotToken;
+  const chatId = design.telegramChatId;
   
   if (!botToken || !chatId) {
     console.log("[Telegram] Not configured, skipping notification");
@@ -323,12 +324,28 @@ ${shippingAddress.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
     res.json({ filename, data: backup });
   });
 
-  app.post("/api/admin/test-telegram", async (req, res) => {
-    const botToken = process.env.TELEGRAM_BOT_TOKEN;
-    const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+  app.post("/api/admin/save-telegram", async (req, res) => {
+    const { botToken, chatId } = req.body;
     
     if (!botToken || !chatId) {
-      return res.json({ success: false, message: "Telegram not configured. Add TELEGRAM_BOT_TOKEN and TELEGRAM_ADMIN_CHAT_ID to your .env file." });
+      return res.json({ success: false, message: "Both Bot Token and Chat ID are required." });
+    }
+
+    await storage.updateDesign({
+      telegramBotToken: botToken,
+      telegramChatId: chatId,
+    });
+    
+    res.json({ success: true });
+  });
+
+  app.post("/api/admin/test-telegram", async (req, res) => {
+    const design = await storage.getDesign();
+    const botToken = design.telegramBotToken;
+    const chatId = design.telegramChatId;
+    
+    if (!botToken || !chatId) {
+      return res.json({ success: false, message: "Telegram not configured. Enter Bot Token and Chat ID above." });
     }
 
     try {
